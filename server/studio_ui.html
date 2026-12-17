@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LocalTripo3D Studio</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel2: #1f2430; --border: #2a3040;
+    --text: #eef1f7; --muted: #9aa4b8; --accent: #7c5cff; --accent2: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  h1 { font-size: 16px; margin: 0; letter-spacing: 0.2px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); color: var(--muted); }
+  .pill.ok { color: #86efac; border-color: #166534; }
+  .pill.off { color: #fca5a5; border-color: #7f1d1d; }
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 16px; padding: 16px; max-width: 1440px; margin: 0 auto; min-height: calc(100vh - 58px); }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  input[type="text"], textarea, select, input[type="number"] {
+    width: 100%; background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; padding: 9px 10px; font-size: 13px;
+  }
+  textarea { resize: vertical; min-height: 76px; }
+  .drop { border: 2px dashed var(--border); border-radius: 10px; padding: 20px; text-align: center; cursor: pointer; color: var(--muted); font-size: 13px; }
+  .drop.drag { border-color: var(--accent); color: var(--text); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+  button {
+    background: var(--accent); color: white; border: 0; border-radius: 8px; padding: 10px 12px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  button.sec { background: var(--panel2); border: 1px solid var(--border); color: var(--text); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .viewer-wrap { position: relative; background: radial-gradient(circle at 50% 35%, #1d2233, #0b0d13); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; height: 460px; }
+  canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  .viewer-hud { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  .viewer-hud > * { pointer-events: auto; }
+  .status-bar { font-size: 12px; color: var(--muted); padding: 8px 10px; background: var(--panel2); border-radius: 8px; border: 1px solid var(--border); }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .asset { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .asset-name { font-size: 13px; font-weight: 600; word-break: break-all; }
+  .asset-meta { font-size: 11px; color: var(--muted); }
+  .asset-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .asset-actions button, .asset-actions a {
+    font-size: 11px; padding: 5px 8px; border-radius: 6px; text-decoration: none;
+    background: var(--panel); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>LocalTripo3D Studio · Zero-Disk Hybrid Mode</h1>
+  <div class="pills">
+    <span id="p-bld" class="pill">Blender bridge: checking...</span>
+    <span id="p-mlx" class="pill">mlx-serve: optional</span>
+    <span id="p-3d" class="pill">3D model: ...</span>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="tabs">
+      <button id="tab-glb" type="button">Drop .GLB</button>
+      <button id="tab-img" type="button" class="sec">Image → 3D</button>
+      <button id="tab-txt" type="button" class="sec">Text → 3D</button>
+    </div>
+
+    <div id="pane-glb">
+      <label>Zero-Disk Import (Generate free on HF Spaces, then drop .glb here)</label>
+      <div class="row" style="margin-bottom:10px;">
+        <a href="https://huggingface.co/spaces/microsoft/TRELLIS.2" target="_blank" rel="noopener noreferrer" style="text-align:center;text-decoration:none;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:600;">TRELLIS.2 (MIT · Free) ↗</a>
+        <a href="https://huggingface.co/spaces/tencent/Hunyuan3D-2.1" target="_blank" rel="noopener noreferrer" style="text-align:center;text-decoration:none;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--border);color:var(--text);font-size:12px;font-weight:600;">Hunyuan3D-2.1 (Free) ↗</a>
+      </div>
+      <div id="drop-glb" class="drop">Drop any .glb file here or click to browse</div>
+      <input id="glb-in" type="file" accept=".glb,model/gltf-binary" hidden>
+      <div id="glb-label" class="asset-meta" style="margin-top:6px;">Saves to exports/, previews in turntable &amp; pushes to Blender 5.3</div>
+    </div>
+
+    <div id="pane-img" style="display:none;">
+      <label>Local Image → 3D (optional: requires mlx-serve on external SSD)</label>
+      <div id="drop" class="drop">Drop PNG / JPG here or click to browse</div>
+      <input id="file-in" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      <div id="file-label" class="asset-meta" style="margin-top:6px;">No image selected</div>
+    </div>
+
+    <div id="pane-txt" style="display:none;">
+      <label>Local Text → 3D (optional: requires mlx-serve + FLUX)</label>
+      <textarea id="prompt">stylized low-poly ceramic owl figurine</textarea>
+    </div>
+
+    <div id="gen-opts" style="display:none; flex-direction:column; gap:12px;">
+      <div>
+        <label>Asset Name</label>
+        <input id="asset-name" type="text" value="studio_asset">
+      </div>
+      <div class="row">
+        <div>
+          <label>Octree Resolution</label>
+          <select id="octree">
+            <option value="128">128 (Fast draft)</option>
+            <option value="256" selected>256 (16 GB sweet spot)</option>
+            <option value="384">384 (High detail)</option>
+            <option value="512">512 (Max)</option>
+          </select>
+        </div>
+        <div>
+          <label>Steps</label>
+          <input id="steps" type="number" value="30" min="5" max="60">
+        </div>
+      </div>
+      <label class="chk"><input id="tex" type="checkbox" checked> PBR Texture (2K albedo + metallic/roughness)</label>
+      <button id="go" type="button">Generate 3D Model</button>
+    </div>
+
+    <label class="chk"><input id="push-bld" type="checkbox" checked> Auto-import into open Blender 5.3</label>
+    <div id="job-status" class="status-bar">Ready. Drop a .glb to preview &amp; send straight to Blender.</div>
+  </section>
+
+  <section style="display:flex; flex-direction:column; gap:16px;">
+    <div class="viewer-wrap">
+      <div class="viewer-hud">
+        <span id="viewer-title" class="pill">Offline 3D Turntable Viewer (drag to orbit)</span>
+        <div style="display:flex; gap:6px;">
+          <button id="btn-spin" class="sec" type="button" style="padding:5px 10px;font-size:11px;">Spin: ON</button>
+          <button id="btn-wire" class="sec" type="button" style="padding:5px 10px;font-size:11px;">Wireframe</button>
+        </div>
+      </div>
+      <canvas id="gl"></canvas>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Saved Assets (exports/)</strong>
+        <button id="refresh" class="sec" type="button" style="padding:5px 10px;font-size:12px;">Refresh</button>
+      </div>
+      <div id="gallery" class="gallery"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+let mode = "glb";
+let uploadedPath = "";
+let autoSpin = true;
+let wireframe = false;
+let rotY = 0.6, rotX = 0.35, zoom = 2.6;
+let currentMesh = null;
+
+// --- Offline minimal glTF 2.0 (.glb) WebGL turntable viewer ---
+const canvas = document.getElementById("gl");
+const gl = canvas.getContext("webgl", { antialias: true });
+let prog = null;
+
+function initGL() {
+  if (!gl) return;
+  const vs = `
+    attribute vec3 aPos;
+    uniform mat4 uMVP;
+    varying vec3 vPos;
+    void main() { vPos = aPos; gl_Position = uMVP * vec4(aPos, 1.0); }`;
+  const fs = `
+    precision mediump float;
+    varying vec3 vPos;
+    uniform float uWire;
+    void main() {
+      vec3 c = normalize(abs(vPos) + vec3(0.35, 0.42, 0.58));
+      gl_FragColor = uWire > 0.5 ? vec4(0.55, 0.72, 1.0, 1.0) : vec4(mix(vec3(0.28,0.34,0.48), c, 0.55), 1.0);
+    }`;
+  const compile = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  gl.enable(gl.DEPTH_TEST);
+}
+
+function parseGLB(buf) {
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x46546C67) throw new Error("Not a GLB");
+  const jsonLen = dv.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
+  const binOff = 20 + jsonLen + 8;
+  const allPos = [], allIdx = [];
+  let vBase = 0;
+
+  for (const mesh of (json.meshes || [])) {
+    for (const prim of (mesh.primitives || [])) {
+      const pAcc = json.accessors[prim.attributes.POSITION];
+      const pBv = json.bufferViews[pAcc.bufferView];
+      const pStart = binOff + (pBv.byteOffset || 0) + (pAcc.byteOffset || 0);
+      const stride = pBv.byteStride || 12;
+      for (let i = 0; i < pAcc.count; i++) {
+        const o = pStart + i * stride;
+        allPos.push(dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getFloat32(o + 8, true));
+      }
+      if (prim.indices !== undefined) {
+        const iAcc = json.accessors[prim.indices];
+        const iBv = json.bufferViews[iAcc.bufferView];
+        const iStart = binOff + (iBv.byteOffset || 0) + (iAcc.byteOffset || 0);
+        const comp = iAcc.componentType;
+        for (let i = 0; i < iAcc.count; i++) {
+          let v = 0;
+          if (comp === 5123) v = dv.getUint16(iStart + i * 2, true);
+          else if (comp === 5125) v = dv.getUint32(iStart + i * 4, true);
+          else v = dv.getUint8(iStart + i);
+          allIdx.push(vBase + v);
+        }
+      } else {
+        for (let i = 0; i < pAcc.count; i++) allIdx.push(vBase + i);
+      }
+      vBase += pAcc.count;
+    }
+  }
+  let minX=1e9, minY=1e9, minZ=1e9, maxX=-1e9, maxY=-1e9, maxZ=-1e9;
+  for (let i = 0; i < allPos.length; i += 3) {
+    minX = Math.min(minX, allPos[i]); maxX = Math.max(maxX, allPos[i]);
+    minY = Math.min(minY, allPos[i+1]); maxY = Math.max(maxY, allPos[i+1]);
+    minZ = Math.min(minZ, allPos[i+2]); maxZ = Math.max(maxZ, allPos[i+2]);
+  }
+  const cx = (minX+maxX)/2, cy = (minY+maxY)/2, cz = (minZ+maxZ)/2;
+  const sc = Math.max(maxX-minX, maxY-minY, maxZ-minZ, 1e-4);
+  const norm = new Float32Array(allPos.length);
+  for (let i = 0; i < allPos.length; i += 3) {
+    norm[i] = (allPos[i]-cx)/sc * 1.4;
+    norm[i+1] = (allPos[i+1]-cy)/sc * 1.4;
+    norm[i+2] = (allPos[i+2]-cz)/sc * 1.4;
+  }
+  return { pos: norm, idx: new Uint32Array(allIdx), verts: Math.floor(norm.length/3), tris: Math.floor(allIdx.length/3) };
+}
+
+async function loadGLB(url, name) {
+  document.getElementById("viewer-title").textContent = "Loading " + name + "...";
+  const resp = await fetch(url);
+  const buf = await resp.arrayBuffer();
+  const parsed = parseGLB(buf);
+  const ext = gl.getExtension("OES_element_index_uint");
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, parsed.pos, gl.STATIC_DRAW);
+  const ibo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  const use32 = !!ext;
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, use32 ? parsed.idx : new Uint16Array(parsed.idx), gl.STATIC_DRAW);
+  currentMesh = { vbo, ibo, count: parsed.idx.length, idxType: use32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+  document.getElementById("viewer-title").textContent = `${name} (${parsed.verts.toLocaleString()} verts / ${parsed.tris.toLocaleString()} tris)`;
+}
+
+function mat4Mul(a, b) {
+  const o = new Float32Array(16);
+  for (let r=0; r<4; r++) for (let c=0; c<4; c++)
+    o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  return o;
+}
+function render() {
+  requestAnimationFrame(render);
+  if (!gl || !prog) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.floor(canvas.clientWidth * dpr), h = Math.floor(canvas.clientHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0.06, 0.07, 0.11, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (!currentMesh) return;
+  if (autoSpin) rotY += 0.008;
+
+  const asp = w / Math.max(h, 1), f = 1 / Math.tan(Math.PI / 6), nf = 1 / (0.1 - 50);
+  const proj = new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(50+0.1)*nf,-1, 0,0,2*50*0.1*nf,0]);
+  const cy = Math.cos(rotY), sy = Math.sin(rotY), cx = Math.cos(rotX), sx = Math.sin(rotX);
+  const ry = new Float32Array([cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1]);
+  const rx = new Float32Array([1,0,0,0, 0,cx,sx,0, 0,-sx,cx,0, 0,0,0,1]);
+  const tr = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,-zoom,1]);
+  const mvp = mat4Mul(proj, mat4Mul(tr, mat4Mul(rx, ry)));
+
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(gl.getUniformLocation(prog, "uMVP"), false, mvp);
+  gl.uniform1f(gl.getUniformLocation(prog, "uWire"), wireframe ? 1.0 : 0.0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, currentMesh.vbo);
+  const loc = gl.getAttribLocation(prog, "aPos");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, currentMesh.ibo);
+  gl.drawElements(wireframe ? gl.LINES : gl.TRIANGLES, currentMesh.count, currentMesh.idxType, 0);
+}
+
+let dragging = false, lx = 0, ly = 0;
+canvas.addEventListener("pointerdown", e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+window.addEventListener("pointerup", () => dragging = false);
+window.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  rotY += (e.clientX - lx) * 0.01;
+  rotX = Math.max(-1.4, Math.min(1.4, rotX + (e.clientY - ly) * 0.01));
+  lx = e.clientX; ly = e.clientY;
+});
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoom = Math.max(1.2, Math.min(8, zoom + e.deltaY * 0.002)); }, { passive: false });
+document.getElementById("btn-spin").onclick = e => { autoSpin = !autoSpin; e.target.textContent = "Spin: " + (autoSpin ? "ON" : "OFF"); };
+document.getElementById("btn-wire").onclick = () => { wireframe = !wireframe; };
+
+// --- Tabs ---
+function setTab(next) {
+  mode = next;
+  document.getElementById("pane-glb").style.display = next === "glb" ? "block" : "none";
+  document.getElementById("pane-img").style.display = next === "image" ? "block" : "none";
+  document.getElementById("pane-txt").style.display = next === "text" ? "block" : "none";
+  document.getElementById("gen-opts").style.display = next === "glb" ? "none" : "flex";
+  document.getElementById("tab-glb").className = next === "glb" ? "" : "sec";
+  document.getElementById("tab-img").className = next === "image" ? "" : "sec";
+  document.getElementById("tab-txt").className = next === "text" ? "" : "sec";
+}
+document.getElementById("tab-glb").onclick = () => setTab("glb");
+document.getElementById("tab-img").onclick = () => setTab("image");
+document.getElementById("tab-txt").onclick = () => setTab("text");
+
+// --- Drop .GLB (Zero-Disk Hybrid Mode) ---
+const dropGlb = document.getElementById("drop-glb"), glbIn = document.getElementById("glb-in");
+dropGlb.onclick = () => glbIn.click();
+dropGlb.ondragover = e => { e.preventDefault(); dropGlb.classList.add("drag"); };
+dropGlb.ondragleave = () => dropGlb.classList.remove("drag");
+dropGlb.ondrop = e => { e.preventDefault(); dropGlb.classList.remove("drag"); if (e.dataTransfer.files[0]) importGLBFile(e.dataTransfer.files[0]); };
+glbIn.onchange = () => { if (glbIn.files[0]) importGLBFile(glbIn.files[0]); };
+
+async function importGLBFile(file) {
+  document.getElementById("job-status").textContent = "Importing " + file.name + "...";
+  const b64 = await new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(",")[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+  const resp = await fetch("/api/v1/import-glb-upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename: file.name, data: b64, push_to_blender: document.getElementById("push-bld").checked })
+  }).then(r => r.json());
+  if (resp.error) { document.getElementById("job-status").textContent = "Error: " + resp.error; return; }
+  document.getElementById("glb-label").textContent = "Imported: " + resp.filename;
+  document.getElementById("job-status").textContent = "Saved & previewing " + resp.filename + (resp.blender_import ? " | Blender: " + resp.blender_import.status : "");
+  await refreshAssets();
+  loadGLB("/exports/" + encodeURIComponent(resp.filename), resp.filename);
+}
+
+// --- Image upload (for optional local mlx-serve) ---
+const drop = document.getElementById("drop"), fileIn = document.getElementById("file-in");
+drop.onclick = () => fileIn.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("drag"); };
+drop.ondragleave = () => drop.classList.remove("drag");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("drag"); if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]); };
+fileIn.onchange = () => { if (fileIn.files[0]) uploadFile(fileIn.files[0]); };
+
+async function uploadFile(file) {
+  document.getElementById("file-label").textContent = "Uploading " + file.name + "...";
+  const b64 = await new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(",")[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+  const resp = await fetch("/api/v1/upload", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename: file.name, data: b64 })
+  }).then(r => r.json());
+  uploadedPath = resp.path;
+  document.getElementById("file-label").textContent = "Ready: " + file.name;
+}
+
+async function refreshHealth() {
+  try {
+    const h = await fetch("/health").then(r => r.json());
+    const set = (id, txt, ok) => { const el = document.getElementById(id); el.textContent = txt; el.className = "pill " + (ok ? "ok" : "off"); };
+    set("p-bld", "Blender: " + (h.blender_bridge_online ? "connected" : "offline"), h.blender_bridge_online);
+    set("p-mlx", "mlx-serve: " + (h.mlx_serve_online ? "online" : "standby"), h.mlx_serve_online);
+    set("p-3d", "3D: " + (h.models_3d.length ? h.models_3d[0].split("/").pop() : "cloud / drop .glb"), h.models_3d.length > 0 || h.blender_bridge_online);
+  } catch {}
+}
+
+async function refreshAssets() {
+  const data = await fetch("/api/v1/assets").then(r => r.json());
+  const gal = document.getElementById("gallery");
+  gal.innerHTML = "";
+  const glbs = (data.files || []).filter(f => f.name.endsWith(".glb"));
+  if (!glbs.length) { gal.innerHTML = '<div class="asset-meta">No .glb assets yet.</div>'; return; }
+  for (const f of glbs) {
+    const card = document.createElement("div");
+    card.className = "asset";
+    card.innerHTML = `<div class="asset-name">${f.name}</div><div class="asset-meta">${(f.bytes/1024).toFixed(1)} KB</div>`;
+    const acts = document.createElement("div");
+    acts.className = "asset-actions";
+    const bView = document.createElement("button"); bView.textContent = "Preview"; bView.onclick = () => loadGLB("/exports/" + encodeURIComponent(f.name), f.name);
+    const bBld = document.createElement("button"); bBld.textContent = "Send to Blender"; bBld.onclick = async () => {
+      const r = await fetch("/api/v1/blender/import", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ glb_path: f.path, name: f.name.replace(/\.glb$/,"") }) }).then(x=>x.json());
+      document.getElementById("job-status").textContent = "Blender: " + JSON.stringify(r);
+    };
+    const aDl = document.createElement("a"); aDl.textContent = "Download"; aDl.href = "/exports/" + encodeURIComponent(f.name); aDl.download = f.name;
+    acts.append(bView, bBld, aDl);
+    card.append(acts);
+    gal.append(card);
+  }
+  if (!currentMesh && glbs[0]) loadGLB("/exports/" + encodeURIComponent(glbs[0].name), glbs[0].name);
+}
+
+document.getElementById("go").onclick = async () => {
+  const body = {
+    name: document.getElementById("asset-name").value || "studio_asset",
+    octree_resolution: parseInt(document.getElementById("octree").value, 10),
+    steps: parseInt(document.getElementById("steps").value, 10),
+    texture: document.getElementById("tex").checked,
+    push_to_blender: document.getElementById("push-bld").checked
+  };
+  if (mode === "text") body.prompt = document.getElementById("prompt").value;
+  else {
+    if (!uploadedPath) { document.getElementById("job-status").textContent = "Drop an image first."; return; }
+    body.image_path = uploadedPath;
+  }
+  const btn = document.getElementById("go");
+  btn.disabled = true;
+  document.getElementById("job-status").textContent = "Submitting job...";
+  try {
+    const sub = await fetch("/api/v1/generate", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) }).then(r => r.json());
+    if (sub.error) throw new Error(sub.error);
+    const poll = setInterval(async () => {
+      const st = await fetch("/api/v1/jobs/" + sub.job_id).then(r => r.json());
+      document.getElementById("job-status").textContent = `Job ${sub.job_id}: ${st.status}` + (st.error ? ` — ${st.error}` : "");
+      if (st.status === "completed" || st.status === "failed") {
+        clearInterval(poll);
+        btn.disabled = false;
+        refreshAssets();
+      }
+    }, 1500);
+  } catch (e) {
+    document.getElementById("job-status").textContent = "Error: " + e.message;
+    btn.disabled = false;
+  }
+};
+
+document.getElementById("refresh").onclick = () => { refreshHealth(); refreshAssets(); };
+initGL(); render(); refreshHealth(); refreshAssets();
+setInterval(refreshHealth, 10000);
+</script>
+</body>
+</html>

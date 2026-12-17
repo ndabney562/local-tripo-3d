@@ -1,0 +1,18 @@
+schema_version = "1.0.0"
+
+id = "local_tripo_3d"
+version = "1.1.0"
+name = "Local Tripo 3D (MLX-Serve)"
+tagline = "Free local Text/Image/Viewport-to-3D via mlx-serve (Hunyuan3D-2.1) + Cleanup/Studio Prep + AI bridge"
+maintainer = "LocalTripo3D"
+type = "add-on"
+
+blender_version_min = "4.2.0"
+
+license = [
+  "SPDX:MIT",
+]
+
+[permissions]
+network = "Connects to local mlx-serve (localhost:11234) and localhost AI bridge (port 9877)"
+files = "Reads source images and saves generated .glb/.usdz/.png exports"

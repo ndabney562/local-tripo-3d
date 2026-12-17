@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.noahdabney.local-tripo-3d</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>/Users/noahdabney/AI.Stuff/Apps/LocalTripo3D/server/http_bridge.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/noahdabney/AI.Stuff/Apps/LocalTripo3D</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/tmp/local-tripo-3d.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/local-tripo-3d.err.log</string>
+</dict>
+</plist>
