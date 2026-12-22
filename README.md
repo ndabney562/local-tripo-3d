@@ -1,5 +1,10 @@
 # LocalTripo3D v1.1.0 (Zero-Disk Hybrid 3D Studio + Blender 5.3 Add-on + MCP/HTTP Bridge)
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ndabney562/ndabney562/main/assets/families/games-light.svg">
+  <img alt="LocalTripo3D" src="https://raw.githubusercontent.com/ndabney562/ndabney562/main/assets/families/games-dark.svg" width="100%">
+</picture>
+
 100% free 3D asset workflow for Apple Silicon Macs (16 GB RAM, 0 GB local model storage required).
 
 ## In plain English
