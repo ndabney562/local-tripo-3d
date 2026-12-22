@@ -2,6 +2,10 @@
 
 100% free 3D asset workflow for Apple Silicon Macs (16 GB RAM, 0 GB local model storage required).
 
+## In plain English
+
+Turns a picture or a sentence into a 3D model you can use in games or Blender, using free services and your own Mac.
+
 ## Zero-Disk Hybrid Workflow (Default)
 1. Generate a `.glb` for free on Hugging Face ZeroGPU:
    - [microsoft/TRELLIS.2](https://huggingface.co/spaces/microsoft/TRELLIS.2) (MIT license)
