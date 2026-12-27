@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -64,6 +65,26 @@ class TestLocalTripo3D(unittest.TestCase):
         with zipfile.ZipFile(zip_path) as zf:
             names = set(zf.namelist())
         self.assertEqual(names, {"__init__.py", "blender_manifest.toml"})
+
+    def test_http_bridge_loads_under_isolated_python(self):
+        bridge_path = ROOT / "server" / "http_bridge.py"
+        code = (
+            "import importlib.util, sys; "
+            f"spec = importlib.util.spec_from_file_location('http_bridge_iso_test', {str(bridge_path)!r}); "
+            "mod = importlib.util.module_from_spec(spec); "
+            "spec.loader.exec_module(mod); "
+            "assert hasattr(mod, 'Handler')"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            env = {**os.environ, "LOCAL_TRIPO_EXPORT_DIR": td}
+            proc = subprocess.run(
+                [sys.executable, "-I", "-c", code],
+                env=env,
+                text=True,
+                capture_output=True,
+                timeout=10,
+            )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
 
 
 if __name__ == "__main__":

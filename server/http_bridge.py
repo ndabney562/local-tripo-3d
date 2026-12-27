@@ -13,12 +13,17 @@ import mimetypes
 import os
 import queue
 import re
+import sys
 import threading
 import time
 import urllib.parse
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+SERVER_DIR = Path(__file__).resolve().parent
+if str(SERVER_DIR) not in sys.path:
+    sys.path.insert(0, str(SERVER_DIR))
 
 from local_3d_mcp import (
     EXPORT_DIR,
@@ -31,7 +36,6 @@ from local_3d_mcp import (
 
 HOST = os.environ.get("LOCAL_TRIPO_HTTP_HOST", "127.0.0.1")
 PORT = int(os.environ.get("LOCAL_TRIPO_HTTP_PORT", "7865"))
-SERVER_DIR = Path(__file__).resolve().parent
 STUDIO_HTML = SERVER_DIR / "studio_ui.html"
 UPLOAD_DIR = EXPORT_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

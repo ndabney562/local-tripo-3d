@@ -7,6 +7,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/usr/bin/python3</string>
+        <string>-I</string>
         <string>/Users/noahdabney/AI.Stuff/Apps/LocalTripo3D/server/http_bridge.py</string>
     </array>
     <key>WorkingDirectory</key>
