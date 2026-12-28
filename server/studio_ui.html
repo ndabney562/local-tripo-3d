@@ -152,6 +152,8 @@ let autoSpin = true;
 let wireframe = false;
 let rotY = 0.6, rotX = 0.35, zoom = 2.6;
 let currentMesh = null;
+let renderedMesh = null;
+const CAPTURE_ACK = new URLSearchParams(window.location.search).has("capture_ack");
 
 // --- Offline minimal glTF 2.0 (.glb) WebGL turntable viewer ---
 const canvas = document.getElementById("gl");
@@ -237,8 +239,10 @@ function parseGLB(buf) {
 }
 
 async function loadGLB(url, name) {
+  if (!gl) throw new Error("WebGL unavailable");
   document.getElementById("viewer-title").textContent = "Loading " + name + "...";
   const resp = await fetch(url);
+  if (!resp.ok) throw new Error("HTTP " + resp.status);
   const buf = await resp.arrayBuffer();
   const parsed = parseGLB(buf);
   const ext = gl.getExtension("OES_element_index_uint");
@@ -250,6 +254,7 @@ async function loadGLB(url, name) {
   const use32 = !!ext;
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, use32 ? parsed.idx : new Uint16Array(parsed.idx), gl.STATIC_DRAW);
   currentMesh = { vbo, ibo, count: parsed.idx.length, idxType: use32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+  renderedMesh = null;
   document.getElementById("viewer-title").textContent = `${name} (${parsed.verts.toLocaleString()} verts / ${parsed.tris.toLocaleString()} tris)`;
 }
 
@@ -288,6 +293,12 @@ function render() {
   gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, currentMesh.ibo);
   gl.drawElements(wireframe ? gl.LINES : gl.TRIANGLES, currentMesh.count, currentMesh.idxType, 0);
+  if (renderedMesh !== currentMesh && gl.getError() === gl.NO_ERROR) {
+    renderedMesh = currentMesh;
+    if (CAPTURE_ACK) {
+      fetch("/_capture_rendered", { method: "POST" }).catch(() => {});
+    }
+  }
 }
 
 let dragging = false, lx = 0, ly = 0;
@@ -389,7 +400,13 @@ async function refreshAssets() {
   for (const f of glbs) {
     const card = document.createElement("div");
     card.className = "asset";
-    card.innerHTML = `<div class="asset-name">${f.name}</div><div class="asset-meta">${(f.bytes/1024).toFixed(1)} KB</div>`;
+    const nameEl = document.createElement("div");
+    nameEl.className = "asset-name";
+    nameEl.textContent = f.name;
+    const metaEl = document.createElement("div");
+    metaEl.className = "asset-meta";
+    metaEl.textContent = `${(f.bytes/1024).toFixed(1)} KB`;
+    card.append(nameEl, metaEl);
     const acts = document.createElement("div");
     acts.className = "asset-actions";
     const bView = document.createElement("button"); bView.textContent = "Preview"; bView.onclick = () => loadGLB("/exports/" + encodeURIComponent(f.name), f.name);

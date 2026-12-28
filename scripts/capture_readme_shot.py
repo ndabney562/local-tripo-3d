@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import http.server
+import importlib.util
 import json
 import os
 import shutil
@@ -21,15 +22,30 @@ import tempfile
 import threading
 import urllib.parse
 from pathlib import Path
+from typing import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = Path(__file__).resolve().parent
 DEFAULT_GLB = ROOT / "exports" / "smoke_test_pyramid.glb"
 DEFAULT_OUT = ROOT / "docs" / "media" / "studio-preview.png"
 STUDIO_HTML = ROOT / "server" / "studio_ui.html"
+LOCAL_HOST = "127.0.0.1"
 
 
-def make_handler(glb_path: Path, glb_served: threading.Event):
+def _load_write_test_pyramid_glb() -> Callable[[Path], None]:
+    helper_path = SCRIPTS_DIR / "test_pipeline.py"
+    spec = importlib.util.spec_from_file_location("local_tripo_test_pipeline", helper_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not load fixture generator from {helper_path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    fn = getattr(mod, "write_test_pyramid_glb", None)
+    if not callable(fn):
+        raise RuntimeError(f"write_test_pyramid_glb not found in {helper_path}")
+    return fn
+
+
+def make_handler(glb_path: Path, glb_served: threading.Event, model_rendered: threading.Event):
     glb_bytes = glb_path.read_bytes()
     if len(glb_bytes) < 12 or glb_bytes[:4] != b"glTF":
         raise ValueError(f"Invalid GLB header in {glb_path}")
@@ -75,6 +91,14 @@ def make_handler(glb_path: Path, glb_served: threading.Event):
             else:
                 self._send(404, "text/plain; charset=utf-8", b"Not found")
 
+        def do_POST(self) -> None:
+            path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
+            if path == "/_capture_rendered":
+                model_rendered.set()
+                self._send(204, "text/plain; charset=utf-8", b"")
+            else:
+                self._send(404, "text/plain; charset=utf-8", b"Not found")
+
     return ReadOnlyStudioHandler
 
 
@@ -92,7 +116,14 @@ def find_browser() -> str | None:
     return None
 
 
-def capture_screenshot(url: str, out_path: Path, width: int, height: int, glb_served: threading.Event) -> None:
+def capture_screenshot(
+    url: str,
+    out_path: Path,
+    width: int,
+    height: int,
+    glb_served: threading.Event,
+    model_rendered: threading.Event,
+) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     browser = find_browser()
     if not browser:
@@ -121,6 +152,8 @@ def capture_screenshot(url: str, out_path: Path, width: int, height: int, glb_se
             raise RuntimeError(f"Browser screenshot failed (rc={res.returncode}): {res.stderr.strip()}")
         if not glb_served.is_set():
             raise RuntimeError("Browser never fetched the GLB fixture; leaving existing screenshot untouched.")
+        if not model_rendered.is_set():
+            raise RuntimeError("Viewer did not confirm model render; leaving existing screenshot untouched.")
         os.replace(tmp_path, out_path)
     finally:
         if tmp_path.exists():
@@ -135,9 +168,7 @@ def resolve_glb(requested_glb: Path | None):
     if DEFAULT_GLB.is_file():
         yield DEFAULT_GLB
         return
-    if str(SCRIPTS_DIR) not in sys.path:
-        sys.path.insert(0, str(SCRIPTS_DIR))
-    from test_pipeline import write_test_pyramid_glb  # type: ignore
+    write_test_pyramid_glb = _load_write_test_pyramid_glb()
 
     with tempfile.TemporaryDirectory(prefix="local_tripo_shot_") as tmp_dir:
         tmp_glb = Path(tmp_dir) / "smoke_test_pyramid.glb"
@@ -166,13 +197,15 @@ def main() -> int:
             return 1
 
         glb_served = threading.Event()
-        handler = make_handler(glb_path, glb_served)
-        with socketserver.TCPServer(("127.0.0.1", 0), handler) as httpd:
+        model_rendered = threading.Event()
+        handler = make_handler(glb_path, glb_served, model_rendered)
+        with socketserver.TCPServer((LOCAL_HOST, 0), handler) as httpd:
             port = httpd.server_address[1]
             thread = threading.Thread(target=httpd.serve_forever, daemon=True)
             thread.start()
             try:
-                capture_screenshot(f"http://127.0.0.1:{port}/", args.out, args.width, args.height, glb_served)
+                capture_url = f"http://{LOCAL_HOST}:{port}/?capture_ack=1"
+                capture_screenshot(capture_url, args.out, args.width, args.height, glb_served, model_rendered)
             finally:
                 httpd.shutdown()
 
