@@ -86,6 +86,73 @@ class TestLocalTripo3D(unittest.TestCase):
             )
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
 
+    def test_studio_ui_renders_asset_names_with_text_content(self):
+        html = (ROOT / "server" / "studio_ui.html").read_text(encoding="utf-8")
+        self.assertNotIn("${f.name}", html)
+        self.assertIn("textContent = f.name", html)
+
+    def test_capture_readme_shot_has_no_type_ignore(self):
+        src = (ROOT / "scripts" / "capture_readme_shot.py").read_text(encoding="utf-8")
+        self.assertNotIn("type: ignore", src)
+
+    def test_capture_readme_shot_requires_render_ack_before_replacing_output(self):
+        import importlib.util
+        import threading
+
+        script_path = ROOT / "scripts" / "capture_readme_shot.py"
+        spec = importlib.util.spec_from_file_location("capture_readme_shot_test", script_path)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            fake_browser = td_path / "fake_chrome.py"
+            fake_browser.write_text(
+                "#!/usr/bin/env python3\n"
+                "import sys\n"
+                "from pathlib import Path\n"
+                "for arg in sys.argv[1:]:\n"
+                "    if arg.startswith('--screenshot='):\n"
+                "        Path(arg.split('=', 1)[1]).write_bytes(b'\\x89PNG\\r\\n\\x1a\\n' + b'0' * 1200)\n",
+                encoding="utf-8",
+            )
+            fake_browser.chmod(0o755)
+            out_path = td_path / "studio-preview.png"
+            sentinel = b"EXISTING_GOOD_SCREENSHOT"
+            out_path.write_bytes(sentinel)
+
+            glb_served = threading.Event()
+            glb_served.set()
+            model_rendered = threading.Event()
+
+            orig_find = mod.find_browser
+            mod.find_browser = lambda: str(fake_browser)
+            try:
+                with self.assertRaises(RuntimeError):
+                    mod.capture_screenshot(
+                        "about:blank",
+                        out_path,
+                        1280,
+                        820,
+                        glb_served,
+                        model_rendered,
+                    )
+                self.assertEqual(out_path.read_bytes(), sentinel)
+
+                model_rendered.set()
+                mod.capture_screenshot(
+                    "about:blank",
+                    out_path,
+                    1280,
+                    820,
+                    glb_served,
+                    model_rendered,
+                )
+                self.assertTrue(out_path.read_bytes().startswith(b"\x89PNG"))
+            finally:
+                mod.find_browser = orig_find
+
 
 if __name__ == "__main__":
     unittest.main()
