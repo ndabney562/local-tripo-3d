@@ -29,7 +29,6 @@ def make_handler(glb_path: Path):
     glb_bytes = glb_path.read_bytes()
     glb_name = glb_path.name
     html_bytes = STUDIO_HTML.read_bytes()
-    encoded_name = urllib.parse.quote(glb_name)
 
     class ReadOnlyStudioHandler(http.server.BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
@@ -43,7 +42,7 @@ def make_handler(glb_path: Path):
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            path = urllib.parse.urlsplit(self.path).path
+            path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
             if path in ("/", "/index.html"):
                 self._send(200, "text/html; charset=utf-8", html_bytes)
             elif path == "/health":
@@ -64,7 +63,7 @@ def make_handler(glb_path: Path):
                     ]
                 }).encode("utf-8")
                 self._send(200, "application/json", payload)
-            elif path in (f"/exports/{glb_name}", f"/exports/{encoded_name}"):
+            elif path == f"/exports/{glb_name}":
                 self._send(200, "model/gltf-binary", glb_bytes)
             else:
                 self._send(404, "text/plain; charset=utf-8", b"Not found")
@@ -91,24 +90,32 @@ def capture_screenshot(url: str, out_path: Path, width: int, height: int) -> Non
     browser = find_browser()
     if not browser:
         raise RuntimeError("No Chrome/Chromium binary found for headless screenshot capture.")
-    cmd = [
-        browser,
-        "--headless=new",
-        f"--window-size={width},{height}",
-        "--hide-scrollbars",
-        "--disable-crash-reporter",
-        "--use-gl=angle",
-        "--use-angle=swiftshader",
-        "--enable-webgl",
-        "--ignore-gpu-blocklist",
-        "--virtual-time-budget=2500",
-        f"--screenshot={out_path}",
-        url,
-    ]
-    res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-    png_ok = out_path.is_file() and out_path.stat().st_size > 1000 and out_path.read_bytes()[:4] == b"\x89PNG"
-    if not png_ok:
-        raise RuntimeError(f"Browser screenshot failed (rc={res.returncode}): {res.stderr.strip()}")
+    tmp_path = out_path.parent / f".{out_path.name}.{os.getpid()}.tmp.png"
+    try:
+        if tmp_path.exists():
+            tmp_path.unlink()
+        cmd = [
+            browser,
+            "--headless=new",
+            f"--window-size={width},{height}",
+            "--hide-scrollbars",
+            "--disable-crash-reporter",
+            "--use-gl=angle",
+            "--use-angle=swiftshader",
+            "--enable-webgl",
+            "--ignore-gpu-blocklist",
+            "--virtual-time-budget=2500",
+            f"--screenshot={tmp_path}",
+            url,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        png_ok = tmp_path.is_file() and tmp_path.stat().st_size > 1000 and tmp_path.read_bytes()[:4] == b"\x89PNG"
+        if not png_ok:
+            raise RuntimeError(f"Browser screenshot failed (rc={res.returncode}): {res.stderr.strip()}")
+        os.replace(tmp_path, out_path)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink()
 
 
 def main() -> int:
